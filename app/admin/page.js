@@ -1,7 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react'
 
-const PASSWORD = 'lola2011'
+// La contraseña se verifica en el servidor (variable ADMIN_PASSWORD en Vercel).
+let ADMIN_PASS = ''
+const adminFetch = (url, opts = {}) => fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'x-admin-password': ADMIN_PASS } })
 
 const TABS = [
   { id: 'solicitudes', label: '🏢 Solicitudes', desc: 'Instituciones pendientes de aprobación' },
@@ -31,20 +33,22 @@ export default function AdminPage() {
     anio_fundacion: "", estado_verificacion: "en_proceso", acepta_retiro: false
   })
 
-  const login = () => {
-    if (pass === PASSWORD) { setAuth(true); setError('') }
-    else setError('Contraseña incorrecta')
+  const login = async () => {
+    ADMIN_PASS = pass
+    const r = await adminFetch('/api/admin?tabla=solicitudes')
+    if (r.ok) { setAuth(true); setError('') }
+    else { ADMIN_PASS = ''; setError('Contraseña incorrecta') }
   }
 
   const fetchData = async (t) => {
     setLoading(true)
     try {
       if (t === 'calendario') {
-        const res = await fetch('/api/admin/eventos')
+        const res = await adminFetch('/api/admin/eventos')
         const json = await res.json()
         setData(d => ({ ...d, calendario: json.eventos || [] }))
       } else {
-        const res = await fetch(`/api/admin?tabla=${t}`)
+        const res = await adminFetch(`/api/admin?tabla=${t}`)
         const json = await res.json()
         setData(d => ({ ...d, [t]: json.data || [] }))
       }
@@ -57,12 +61,12 @@ export default function AdminPage() {
   }, [auth, tab])
 
   const aprobar = async (id) => {
-    await fetch('/api/admin/aprobar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    await adminFetch('/api/admin/aprobar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
     fetchData('solicitudes')
   }
 
   const rechazar = async (id) => {
-    await fetch('/api/admin/rechazar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    await adminFetch('/api/admin/rechazar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
     fetchData('solicitudes')
   }
 
@@ -72,7 +76,7 @@ export default function AdminPage() {
       latitud: editInst.latitud ? parseFloat(editInst.latitud) : null,
       longitud: editInst.longitud ? parseFloat(editInst.longitud) : null,
     }
-    await fetch('/api/admin/institucion', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+    await adminFetch('/api/admin/institucion', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     setEditInst(null)
     fetchData('instituciones')
   }
@@ -80,7 +84,7 @@ export default function AdminPage() {
   const crearInstitucion = async () => {
     if (!nuevaInst.nombre || !nuevaInst.localidad) { alert('Nombre y localidad son requeridos'); return }
     const slug = nuevaInst.slug || nuevaInst.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-    await fetch('/api/admin/institucion', {
+    await adminFetch('/api/admin/institucion', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...nuevaInst, slug, latitud: nuevaInst.latitud ? parseFloat(nuevaInst.latitud) : null, longitud: nuevaInst.longitud ? parseFloat(nuevaInst.longitud) : null, anio_fundacion: nuevaInst.anio_fundacion ? parseInt(nuevaInst.anio_fundacion) : null })
@@ -92,32 +96,32 @@ export default function AdminPage() {
 
   const eliminarInstitucion = async (id, nombre) => {
     if (!confirm(`¿Seguro que querés eliminar "${nombre}"? Esta acción no se puede deshacer.`)) return
-    await fetch('/api/admin/institucion', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    await adminFetch('/api/admin/institucion', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
     fetchData('instituciones')
   }
 
   const crearEvento = async () => {
     if (!nuevoEvento.titulo || !nuevoEvento.fecha) { alert('Título y fecha son requeridos'); return }
-    await fetch('/api/admin/eventos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(nuevoEvento) })
+    await adminFetch('/api/admin/eventos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(nuevoEvento) })
     setShowNuevoEvento(false)
     setNuevoEvento({ titulo: '', descripcion: '', fecha: '', hora: '', lugar: '', localidad: '', organizador: '', contacto: '' })
     fetchData('calendario')
   }
 
   const guardarEvento = async () => {
-    await fetch('/api/admin/eventos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editEvento) })
+    await adminFetch('/api/admin/eventos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editEvento) })
     setEditEvento(null)
     fetchData('calendario')
   }
 
   const eliminarEvento = async (id, titulo) => {
     if (!confirm(`¿Eliminar "${titulo}"?`)) return
-    await fetch('/api/admin/eventos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    await adminFetch('/api/admin/eventos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
     fetchData('calendario')
   }
 
   const cambiarEstadoEvento = async (id, estado) => {
-    await fetch('/api/admin/eventos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, estado }) })
+    await adminFetch('/api/admin/eventos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, estado }) })
     fetchData('calendario')
   }
 
