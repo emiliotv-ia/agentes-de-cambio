@@ -2,10 +2,18 @@ import { createClient } from '@supabase/supabase-js'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 )
 
+// Solo admin: la contraseña vive en la variable de entorno ADMIN_PASSWORD (Vercel), nunca en el código.
+function noAutorizado(request) {
+  const pass = process.env.ADMIN_PASSWORD
+  return !pass || request.headers.get('x-admin-password') !== pass
+}
+const NO_AUTORIZADO = () => Response.json({ error: 'No autorizado' }, { status: 401 })
+
 export async function POST(request) {
+  if (noAutorizado(request)) return NO_AUTORIZADO()
   try {
     const body = await request.json()
     const { nombre, slug, descripcion, direccion, localidad, latitud, longitud,
@@ -36,6 +44,7 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  if (noAutorizado(request)) return NO_AUTORIZADO()
   try {
     const { id } = await request.json()
     const { error } = await supabase.from('instituciones').delete().eq('id', id)
@@ -47,6 +56,7 @@ export async function DELETE(request) {
 }
 
 export async function PUT(request) {
+  if (noAutorizado(request)) return NO_AUTORIZADO()
   try {
     const body = await request.json()
     const { id, descripcion, historia, responsables, dirigido_a, whatsapp, instagram, anio_fundacion, estado_verificacion, latitud, longitud } = body
@@ -69,4 +79,4 @@ export async function PUT(request) {
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 })
   }
-}
+  }
