@@ -3,8 +3,15 @@ import { Resend } from 'resend'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 )
+
+// Solo admin: la contraseña vive en la variable de entorno ADMIN_PASSWORD (Vercel), nunca en el código.
+function noAutorizado(request) {
+  const pass = process.env.ADMIN_PASSWORD
+  return !pass || request.headers.get('x-admin-password') !== pass
+}
+const NO_AUTORIZADO = () => Response.json({ error: 'No autorizado' }, { status: 401 })
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -50,6 +57,7 @@ export async function POST(request) {
 }
 
 export async function PUT(request) {
+  if (noAutorizado(request)) return NO_AUTORIZADO()
   const body = await request.json()
   const { id, ...fields } = body
   if (!id) return Response.json({ error: 'ID requerido' }, { status: 400 })
@@ -59,6 +67,7 @@ export async function PUT(request) {
 }
 
 export async function DELETE(request) {
+  if (noAutorizado(request)) return NO_AUTORIZADO()
   const { id } = await request.json()
   if (!id) return Response.json({ error: 'ID requerido' }, { status: 400 })
   const { error } = await supabase.from('eventos').delete().eq('id', id)
