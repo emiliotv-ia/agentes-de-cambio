@@ -60,7 +60,7 @@ export default function RegistrarPage() {
         const initLat = form.latitud ? parseFloat(form.latitud) : -27.4514
         const initLng = form.longitud ? parseFloat(form.longitud) : -59.0088
         const map = L.map(mapPickerRef.current, { center: [initLat, initLng], zoom: 13 })
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map)
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map)
         if (form.latitud && form.longitud) {
           markerRef.current = L.marker([initLat, initLng]).addTo(map)
         }
